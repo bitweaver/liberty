@@ -26,6 +26,9 @@
 - `mime_default_verify()` refuses anonymous uploads (`user_id` at or below
   `ANONYMOUS_USER_ID`) without `bit_error_log`. A root-owned store with no
   upload `user_id` still logs.
+- Content list classes declare sortable columns through `getSortModeFields()`.
+  Use qualified columns for joined tables and bare names for result aliases.
+  Pass extra fields to `getContentList()` only for joins added by the caller.
 
 ## Schema changes
 

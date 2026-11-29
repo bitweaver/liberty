@@ -681,7 +681,7 @@ class LibertyContent extends LibertyBase implements BitCacheable {
 		if( $this->isValid() ) {
 			global $gBitSystem;
 			$this->expungeCacheFile($this->mContentId);
-			$query = "select * from `".BIT_DB_PREFIX."liberty_content_history` where `content_id`=? order by ".$this->convertSortMode("last_modified_desc");
+			$query = "select * from `".BIT_DB_PREFIX."liberty_content_history` where `content_id`=? order by ".$this->mDb->convertSortmode("last_modified_desc");
 			$result = $this->mDb->query($query, array( $this->mContentId ) );
 			if ($result->numRows()) {
 				// We have a version
@@ -2462,44 +2462,18 @@ class LibertyContent extends LibertyBase implements BitCacheable {
 	}
 
 
-	/**
-	 * Validate inbound sort_mode parameter
-	 * @param pParamHash hash of parameters for any getList() function
-	 * @return the link to display the page.
-	 */
+	/** Columns and result aliases available for sorting the content list. */
 	public static function getSortModeFields() {
 		return array(
-			'content_id',
-			'modifier_user',
-			'modifier_real_name',
-			'creator_user',
-			'creator_real_name',
-			'title',
-			'content_type_guid',
-			'ip',
-			'last_modified',
-			'created',
+			'lc.content_id', 'modifier_user', 'modifier_real_name', 'creator_user',
+			'creator_real_name', 'lc.title', 'lc.content_type_guid', 'lc.ip',
+			'lc.last_modified', 'lc.created',
 		);
 	}
 
-	/**
-	 * Validate inbound sort_mode parameter
-	 * @param pParamHash hash of parameters for any getList() function
-	 * @return the link to display the page.
-	 */
+	/** Format a sort using this content type's fields and normalize invalid modes to its default. */
 	public function convertSortMode( &$pSortMode, $pDefault='last_modified_desc' ) {
-
-		$sortHash = static::getSortModeFields();
-
-		$baseSortMode = str_replace( '_asc', '', str_replace( '_desc', '', $pSortMode ) );
-
-		$baseSortMode = preg_replace( '/^.*\./', '', $baseSortMode );
-
-		if( !in_array( $baseSortMode, $sortHash ) ) {
-			$pSortMode = $pDefault;
-		}
-
-		return $this->mDb->convertSortmode( $pSortMode );
+		return $this->mDb->convertListSortMode( $pSortMode, static::getSortModeFields(), $pDefault );
 	}
 
 
@@ -2531,7 +2505,7 @@ class LibertyContent extends LibertyBase implements BitCacheable {
 				$pListHash['sort_mode'] = 'lch.'.$pListHash['sort_mode'];
 			} elseif( is_array( $pListHash['sort_mode'] )) {
 				foreach( $pListHash['sort_mode'] as $key => $mode ) {
-					if( strpos( $mode, 'hits_' ) === 0 ) {
+					if( is_string( $mode ) && strpos( $mode, 'hits_' ) === 0 ) {
 						$pListHash['sort_mode'][$key] = 'lch.'.$mode;
 					}
 				}
@@ -2617,7 +2591,7 @@ class LibertyContent extends LibertyBase implements BitCacheable {
 	 * $pListHash['end_date'] date - modified before
 	 * @return array An array of mInfo type arrays of content objects
 	 **/
-	function getContentList( &$pListHash ) {
+	function getContentList( &$pListHash, array $pExtraSortFields=array() ) {
 		global $gLibertySystem, $gBitSystem, $gBitUser, $gBitSmarty;
 
 		LibertyContent::prepGetList( $pListHash );
@@ -2732,6 +2706,7 @@ class LibertyContent extends LibertyBase implements BitCacheable {
 		}
 
 		if( $gBitSystem->isFeatureActive( 'liberty_display_status' ) &&  $gBitUser->hasPermission( 'p_liberty_view_all_status' )) {
+			$pExtraSortFields[] = 'lcs.content_status_name';
 			$selectSql .= ", lcs.`content_status_id`, lcs.`content_status_name`";
 			$joinSql   .= " LEFT OUTER JOIN `".BIT_DB_PREFIX."liberty_content_status` lcs ON ( lc.`content_status_id` = lcs.`content_status_id` )";
 			if( !empty( $pListHash['content_status_id'] )) {
@@ -2795,31 +2770,8 @@ class LibertyContent extends LibertyBase implements BitCacheable {
 			}
 		}
 
-		$sortHash = array(
-			'content_id_desc',
-			'content_id_asc',
-			'modifier_user_desc',
-			'modifier_user_asc',
-			'modifier_real_name_desc',
-			'modifier_real_name_asc',
-			'creator_user_desc',
-			'creator_user_asc',
-			'creator_real_name_desc',
-			'creator_real_name_asc',
-		);
-
-		if( in_array( $pListHash['sort_mode'], $sortHash ) ) {
-			$orderTable = '';
-		} elseif( !empty( $pListHash['order_table'] ) ) {
-			$orderTable = $pListHash['order_table'];
-		} elseif( !empty( $pListHash['sort_mode'] ) && strtolower( substr( $pListHash['sort_mode'], 0, 4 ) ) =='hits' ) {
-			$orderTable = 'lch.';
-		} elseif( strpos( $pListHash['sort_mode'], '.' ) ) {
-			// do not specifiy orderTable of sort_mode already has a . in it
-			$orderTable = '';
-		} else {
-			$orderTable = 'lc.';
-		}
+		$fields = array_merge( self::getSortModeFields(), array( 'lch.hits', 'lch.last_hit', 'lc.event_time' ), $pExtraSortFields );
+		$listOrder = $this->mDb->convertListSortMode( $pListHash['sort_mode'], $fields, 'last_modified_desc' );
 
 		if (!empty($hashSql['where'])) {
 			$whereSql .= ' AND '.implode(' ', $hashSql['where']);
@@ -2862,7 +2814,7 @@ class LibertyContent extends LibertyBase implements BitCacheable {
 				LEFT OUTER JOIN `".BIT_DB_PREFIX."liberty_content_data` lcdm ON (lc.`content_id` = lcdm.`content_id` AND lcdm.`data_type`='metatags')
 				$joinSql
 				$whereSql
-			ORDER BY ".$orderTable.$this->convertSortMode($pListHash['sort_mode']);
+			ORDER BY ".$listOrder;
 
 		$query_cant = "
 			SELECT
@@ -3687,10 +3639,8 @@ class LibertyContent extends LibertyBase implements BitCacheable {
 		}
 
 		if( !empty( $pListHash['sort_mode'] )) {
-			if( preg_match( "/^last_modified|^title/", $pListHash['sort_mode'] )) {
-				$pListHash['sort_mode'] = "lal.".$pListHash['sort_mode'];
-			}
-			$orderSql = " ORDER BY ".$this->convertSortMode( $pListHash['sort_mode'] )." ";
+			$fields = array( 'lal.last_modified', 'lal.title', 'lal.content_id', 'lal.ip', 'lal.user_id', 'lal.log_message', 'lal.error_message', 'lct.content_name', 'lc.created', 'modifier_user', 'modifier_real_name' );
+			$orderSql = ' ORDER BY '.$this->mDb->convertListSortMode( $pListHash['sort_mode'], $fields, 'lal.last_modified_desc' );
 		}
 
 		$query = "

@@ -208,14 +208,15 @@ if( $gContent->hasUserPermission( 'p_liberty_read_comments' )) {
 		$_SESSION['liberty_comments_per_page'] = $maxComments;
 	}
 
-	if( !empty( $_SESSION['liberty_comments_ordering'] )) {
-		$comments_sort_mode = $_SESSION['liberty_comments_ordering'];
-	} else {
-		$comments_sort_mode = $gBitSystem->getConfig( 'comments_default_ordering', 'commentDate_desc' );
+	$comments_sort_mode = $gBitSystem->getConfig( 'comments_default_ordering', 'commentDate_desc' );
+	if( !LibertyComment::isCommentSortOrder( $comments_sort_mode ) ) {
+		$comments_sort_mode = 'commentDate_desc';
 	}
-
-	if( !empty( $_REQUEST["comments_sort_mode"] )) {
-		$comments_sort_mode = $_REQUEST["comments_sort_mode"];
+	if( LibertyComment::isCommentSortOrder( $_SESSION['liberty_comments_ordering'] ?? NULL ) ) {
+		$comments_sort_mode = $_SESSION['liberty_comments_ordering'];
+	}
+	if( LibertyComment::isCommentSortOrder( $_REQUEST['comments_sort_mode'] ?? NULL ) ) {
+		$comments_sort_mode = $_REQUEST['comments_sort_mode'];
 		$comments_at_top_of_page = 'y';
 		$_SESSION['liberty_comments_ordering'] = $comments_sort_mode;
 	}

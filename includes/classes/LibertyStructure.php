@@ -402,10 +402,15 @@ class LibertyStructure extends LibertyBase {
 			$mid .= " AND lc.`content_type_guid`=? ";
 			array_push( $bindVars, $pListHash['content_type_guid'] );
 		}
+		$listOrder = $this->mDb->convertListSortMode( $pListHash['sort_mode'], array(
+			'lc.last_modified', 'lc.created', 'lc.content_id', 'lc.title',
+			'ls.structure_id', 'ls.page_alias', 'ls.pos', 'creator_user',
+			'uu.real_name',
+		), 'last_modified_desc' );
 		$query = "SELECT ls.`structure_id`, ls.`parent_id`, ls.`content_id`, `page_alias`, `pos`, lc.`title`, `data`, `last_modified`, lc.`modifier_user_id`, `ip`, lc.`user_id` AS `creator_user_id`, uu.`login` AS `creator_user`, uu.`real_name` , uu.`email`
 				  FROM `".BIT_DB_PREFIX."liberty_structures` ls INNER JOIN `".BIT_DB_PREFIX."liberty_content` lc ON ( ls.`content_id` = lc.`content_id` ) INNER JOIN `".BIT_DB_PREFIX."users_users` uu ON ( lc.`user_id` = uu.`user_id` )
 				  WHERE $mid
-				  ORDER BY ".$this->mDb->convertSortmode($pListHash['sort_mode']);
+				  ORDER BY ".$listOrder;
 		$query_cant = "SELECT count(*)
 					   FROM `".BIT_DB_PREFIX."liberty_structures` ls INNER JOIN `".BIT_DB_PREFIX."liberty_content` lc ON ( ls.`content_id` = lc.`content_id` )
 					   WHERE $mid";

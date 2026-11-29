@@ -21,6 +21,17 @@ define( 'BITCOMMENT_CONTENT_TYPE_GUID', 'bitcomment' );
  */
 
 class LibertyComment extends LibertyMime {
+	const COMMENT_SORT_ORDERS = array(
+		'commentDate_desc' => 'lc.created DESC',
+		'commentDate_asc' => 'lc.created ASC',
+		'thread_asc' => 'lcom.thread_forward_sequence ASC',
+		'thread_desc' => 'lcom.thread_reverse_sequence ASC',
+	);
+
+	public static function isCommentSortOrder( $pSortOrder ) {
+		return is_string( $pSortOrder ) && isset( self::COMMENT_SORT_ORDERS[$pSortOrder] );
+	}
+
 	public $mCommentId;
 	public $mRootObj;
 
@@ -389,7 +400,11 @@ class LibertyComment extends LibertyMime {
 			$pParamHash['max_records'] = $gBitSystem->getConfig( 'max_records' );
 		}
 		LibertyContent::prepGetList( $pParamHash );
-		$sort_mode = $this->mDb->convertSortmode($pParamHash['sort_mode']);
+		$sort_mode = $this->mDb->convertListSortMode( $pParamHash['sort_mode'], array(
+			'lc.created', 'lc.last_modified', 'lc.title', 'lc.content_id',
+			'lcom.comment_id', 'creator_user', 'uu.login', 'uu.real_name',
+			'content_title', 'root_content_title',
+		), 'created_desc' );
 
 		$joinSql = $whereSql = $selectSql = '';
 		$bindVars = $ret = array();
@@ -596,25 +611,10 @@ class LibertyComment extends LibertyMime {
 			$contentId = $pContentId;
 		}
 
-		$mid = "";
-
-		$sort_order = "ASC";
-		$mid = 'created ASC';
-		if (!empty($pSortOrder)) {
-			if ($pSortOrder == 'commentDate_desc') {
-				$mid = 'created DESC';
-			} else if ($pSortOrder == 'commentDate_asc') {
-				$mid = 'created ASC';
-			} elseif ($pSortOrder == 'thread_asc') {
-				$mid = 'thread_forward_sequence  ASC';
-			// thread newest first is harder...
-			} elseif ($pSortOrder == 'thread_desc') {
-				$mid = 'thread_reverse_sequence  ASC';
-			} else {
-				$mid = $this->mDb->convertSortmode( $pSortOrder );
-			}
+		if( !self::isCommentSortOrder( $pSortOrder ) ) {
+			$pSortOrder = 'commentDate_asc';
 		}
-		$mid = 'order by ' . $mid;
+		$mid = 'ORDER BY '.self::COMMENT_SORT_ORDERS[$pSortOrder];
 
 		$bindVars = array();
 		if (is_array( $pContentId ) ) {
