@@ -816,10 +816,20 @@ function liberty_generate_thumbnails( $pFileHash ) {
 					// Have to unset since we reuse $pFileHash
 					unset( $pFileHash['max_height'] );
 				}
-				if( $pFileHash['icon_thumb_path'] = $resizeFunc( $pFileHash )) {
-					$ret = TRUE;
-					// use the previous thumb as the source for the next, decreasingly smaller thumb as this GREATLY increases speed
-					$pFileHash['source_file'] = $pFileHash['icon_thumb_path'];
+				// Readers can request any size while the next worker is rebuilding it.
+				$dest = !empty( $pFileHash['dest_file'] ) ? $pFileHash['dest_file'] : STORAGE_PKG_PATH.$pFileHash['dest_branch'].$pFileHash['name'];
+				$tempFile = dirname( $dest ).'/.thumb-'.bin2hex( random_bytes( 12 ) ).$destExt;
+				$work = $pFileHash;
+				$work['dest_file'] = $tempFile;
+				try {
+					if( $resizeFunc( $work ) === $tempFile && is_file( $tempFile ) && filesize( $tempFile ) > 0 && rename( $tempFile, $dest ) ) {
+						$ret = TRUE;
+						$pFileHash['source_file'] = $dest;
+					}
+				} finally {
+					if( is_file( $tempFile ) ) {
+						unlink( $tempFile );
+					}
 				}
 			}
 		}
