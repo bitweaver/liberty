@@ -149,6 +149,9 @@ function liberty_imagick_rotate_image( &$pFileHash ) {
 				$pFileHash['error'] = tra( 'Invalid rotation amount' );
 			} else {
 				$im->rotateImage( new ImagickPixel(), $pFileHash['degrees'] );
+				// The pixels now carry the rotation. A kept EXIF Orientation would
+				// make every viewer that honors it rotate the image a second time.
+				$im->setImageOrientation( Imagick::ORIENTATION_TOPLEFT );
 				$im->writeImage( $pFileHash['source_file'] );
 			}
 		} catch( ImagickException $e ) {

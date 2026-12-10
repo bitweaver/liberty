@@ -214,6 +214,10 @@ Processor plugins provide image/media operations through available PHP
 extensions or external tools. The checkout includes GD, ImageMagick, and
 MagickWand adapters. Capability and resource limits differ by processor.
 
+The imagick `rotate` turns the stored pixels and writes EXIF Orientation 1
+(TopLeft). Keeping the source tag after the pixels are turned makes every
+viewer that honors it rotate the image twice. GD output carries no EXIF.
+
 ### Storage
 
 Storage plugins connect attachment metadata to physical or external storage.
