@@ -493,6 +493,42 @@ class LibertyMime extends LibertyContent {
 		}
 	}
 
+	// content types whose attached files are published documents for their viewers
+	const PUBLIC_DOWNLOAD_TYPES = 'bitpage,bitblogpost,bitarticle';
+
+	/**
+	 * canDownloadOriginal decides who may download an attachment's original file
+	 *
+	 * Always: administrators, holders of the content's admin permission, the
+	 * owner of the content and the owner of the attachment. Other viewers of the
+	 * content: an image only when the site displays original images
+	 * (liberty_original_image), any other file only when the content type is
+	 * listed in liberty_public_download_types.
+	 *
+	 * @param object $pContent loaded content the attachment belongs to; view permission already checked
+	 * @param array $pAttachment attachment hash from loadAttachment()
+	 * @access public
+	 * @return boolean TRUE when the current user may have the original
+	 */
+	public static function canDownloadOriginal( $pContent, $pAttachment ) {
+		global $gBitUser, $gBitSystem;
+		if( !is_object( $pContent ) || !$pContent->isValid() || empty( $pAttachment ) || (int)$pContent->mContentId !== (int)BitBase::getParameter( $pAttachment, 'content_id' )) {
+			return FALSE;
+		}
+		if( $gBitUser->isAdmin() || $gBitUser->hasPermission( $pContent->mAdminContentPerm )) {
+			return TRUE;
+		}
+		if( $gBitUser->isRegistered() && ( $pContent->isOwner( $pAttachment ) || $pContent->isOwner() )) {
+			return TRUE;
+		}
+		$mimeType = (string)BitBase::getParameter( $pAttachment, 'mime_type', '' );
+		if( strncmp( $mimeType, 'image/', 6 ) === 0 ) {
+			return $gBitSystem->isFeatureActive( 'liberty_original_image' );
+		}
+		$publicTypes = array_filter( array_map( 'trim', explode( ',', (string)$gBitSystem->getConfig( 'liberty_public_download_types', self::PUBLIC_DOWNLOAD_TYPES ))));
+		return in_array( $pContent->getContentType(), $publicTypes, TRUE );
+	}
+
 	/**
 	 * cleanPluginFormRow keeps the plain form values of a mimeplugin row
 	 *

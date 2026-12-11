@@ -1,4 +1,5 @@
 <?php
+require_once( LIBERTY_PKG_CLASS_PATH.'LibertyMime.php' );
 
 $formLibertyFeatures = array(
 	"liberty_display_status" => array(
@@ -55,6 +56,11 @@ $formLibertyTextareaFeatures = array(
 		'label' => 'Default Textarea Width',
 		'note' => 'The default width of textareas.',
 		'default' => '35',
+	),
+	"liberty_public_download_types" => array(
+		'label' => 'Public Download Content Types',
+		'note' => 'Comma separated content types (e.g. bitpage) whose attached files any viewer may download. Attached files of other content types go only to their owner and administrators; original images follow Display Original.',
+		'default' => LibertyMime::PUBLIC_DOWNLOAD_TYPES,
 	),
 );
 $gBitSmarty->assign( 'formLibertyTextareaFeatures', $formLibertyTextareaFeatures );

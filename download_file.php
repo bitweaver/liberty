@@ -24,9 +24,9 @@ $gBitSmarty->assign( 'attachment', $attachment );
 // first we need to check the permissions of the content the attachment belongs to since they inherit them
 if( $gContent = LibertyBase::getLibertyObject( $attachment['content_id'] ) ) {
 	$gContent->verifyViewPermission();
-	// Original images stay with the owner unless the site has chosen to display originals to viewers.
-	$mimeType = isset( $attachment['mime_type'] ) ? $attachment['mime_type'] : '';
-	if( strncmp( $mimeType, 'image/', 6 ) === 0 && !$gBitSystem->isFeatureActive( 'liberty_original_image' ) && !$gContent->isOwner( $attachment ) && !$gBitUser->isAdmin() && !$gBitUser->hasPermission( $gContent->mAdminContentPerm ) ) {
+	// The original file stays with its owner and the content's administrators; viewing the
+	// content is not enough. See LibertyMime::canDownloadOriginal() for what viewers may get.
+	if( !LibertyMime::canDownloadOriginal( $gContent, $attachment ) ) {
 		$gBitSystem->fatalPermission( $gContent->mViewContentPerm, tra( 'You cannot download the original file.' ) );
 	}
 	$gBitSmarty->assign( 'gContent', $gContent );
