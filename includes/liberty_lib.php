@@ -598,6 +598,13 @@ function liberty_process_generic( &$pFileHash, $pMoveFile = TRUE ) {
 	if( empty( $pFileHash['dest_file'] ) && empty( $pFileHash['dest_branch'] ) ) {
 		return $ret;
 	}
+	// a destination never climbs out of the directory it names
+	foreach( array( 'dest_file', 'dest_branch', 'name' ) as $destKey ) {
+		if( !empty( $pFileHash[$destKey] ) && ( !is_string( $pFileHash[$destKey] ) || strpos( $pFileHash[$destKey], "\0" ) !== FALSE || preg_match( '#(^|[/\\\\])\.\.([/\\\\]|$)#', $pFileHash[$destKey] ))) {
+			bit_error_log( 'Refused file destination with a parent directory reference' );
+			return $ret;
+		}
+	}
 	if( !empty( $pFileHash['dest_file'] ) ) {
 		$destFile = $pFileHash['dest_file'];
 	} else {

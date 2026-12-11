@@ -96,7 +96,7 @@ class LibertyMime extends LibertyContent {
 							if( !empty( $this->mStorage[$upload['attachment_id']] )) {
 								$attachment = $this->mStorage[$upload['attachment_id']];
 								$data = array();
-								if( !empty( $pStoreHash['plugin'][$upload['attachment_id']][$attachment['attachment_plugin_guid']] )) {
+								if( !empty( $pStoreHash['plugin'][$upload['attachment_id']][$attachment['attachment_plugin_guid']] ) && is_array( $pStoreHash['plugin'][$upload['attachment_id']][$attachment['attachment_plugin_guid']] )) {
 									$data = $pStoreHash['plugin'][$upload['attachment_id']][$attachment['attachment_plugin_guid']];
 								}
 								if( !$this->updateAttachmentParams( $upload['attachment_id'], $attachment['attachment_plugin_guid'], $data )) {
@@ -113,8 +113,8 @@ class LibertyMime extends LibertyContent {
 
 					// copy by reference that filetype changes are made in lookupMimeHandler()
 					$storeRow['upload'] = &$upload;
-					if( isset( $pStoreHash['thumbnail'] ) ) {
-						$storeRow['upload']['thumbnail'] = $pStoreHash['thumbnail'];
+					if( isset( $pStoreHash['thumbnail'] ) && is_scalar( $pStoreHash['thumbnail'] ) ) {
+						$storeRow['upload']['thumbnail'] = (bool)$pStoreHash['thumbnail'];
 					}
 
 					// when content is created the content_id is only available after LibertyContent::store()
@@ -132,6 +132,12 @@ class LibertyMime extends LibertyContent {
 			// some mime plugins might not have file uploads - these plugins will tell us what mime handlers they are using
 			if( !empty( $pStoreHash['mimeplugin'] ) && is_array( $pStoreHash['mimeplugin'] )) {
 				foreach( $pStoreHash['mimeplugin'] as $guid => $storeRow ) {
+					// These rows are form fields, so they hold plain values only. The
+					// plugin sets the file, owner and attachment details itself.
+					if( !is_array( $storeRow ) || !is_string( $guid ) || empty( $gLibertySystem->mPlugins[$guid]['plugin_type'] ) || $gLibertySystem->mPlugins[$guid]['plugin_type'] != MIME_PLUGIN || !$gLibertySystem->getPluginFunction( $guid, 'verify_function' )) {
+						continue;
+					}
+					$storeRow = LibertyMime::cleanPluginFormRow( $storeRow );
 					// check to see if we have anything worth storing in the array
 					$plugin_store = FALSE;
 					foreach( array_values( $storeRow ) as $value ) {
@@ -143,7 +149,7 @@ class LibertyMime extends LibertyContent {
 					if( !empty( $plugin_store )) {
 						// when content is created the content_id is only available after LibertyContent::store()
 						$storeRow['content_id'] = $pStoreHash['content_id'];
-						$this->pluginStore( $storeRow, $guid, @BitBase::verifyId( $upload['attachment_id'] ));
+						$this->pluginStore( $storeRow, $guid, FALSE );
 					}
 				}
 			}
@@ -239,6 +245,9 @@ class LibertyMime extends LibertyContent {
 						}
 					}
 				} elseif( !empty( $file['name'] ) || !empty( $file['attachment_id'] )) {
+					if( !empty( $file['tmp_name'] ) && !LibertyMime::isAllowedSourceFile( $file['tmp_name'] )) {
+						continue;
+					}
 					$uploads[$key] = $file;
 				}
 			}
@@ -482,6 +491,93 @@ class LibertyMime extends LibertyContent {
 				return $pPath;
 			}
 		}
+	}
+
+	/**
+	 * cleanPluginFormRow keeps the plain form values of a mimeplugin row
+	 *
+	 * Nested hashes (upload, files) and the keys a plugin derives itself (owner,
+	 * attachment, content, paths) are dropped, so a posted row cannot name a file
+	 * on the server, a destination, another user or another attachment.
+	 *
+	 * @param array $pRow one $pStoreHash['mimeplugin'][<guid>] row
+	 * @access public
+	 * @return array cleaned row
+	 */
+	public static function cleanPluginFormRow( $pRow ) {
+		$ret = array();
+		$serverKeys = array(
+			'upload', 'upload_store', '_files_override', 'files', 'this', 'errors',
+			'user_id', 'attachment_id', 'content_id', 'file_id', 'foreign_id', 'attachment_plugin_guid',
+			'tmp_name', 'source_file', 'dest_file', 'dest_branch', 'dest_base_name', 'dest_path',
+			'copy_file', 'unlink_dir', 'file_name', 'mime_type', 'thumb_path', 'no_perm_check', 'skip_content_store',
+		);
+		if( is_array( $pRow )) {
+			foreach( $pRow as $key => $value ) {
+				if( is_string( $key ) && is_scalar( $value ) && !in_array( strtolower( $key ), $serverKeys, TRUE )) {
+					$ret[$key] = $value;
+				}
+			}
+		}
+		return $ret;
+	}
+
+	/**
+	 * isAllowedSourceFile checks the file a mime plugin is about to copy or move into storage
+	 *
+	 * A browser upload must be a PHP upload. Any other source must already be
+	 * in storage or a temp directory, where server code builds the files it
+	 * stores. The code tree, config and system files are refused.
+	 *
+	 * @param string $pPath source file
+	 * @access public
+	 * @return boolean TRUE when the file may be stored
+	 */
+	public static function isAllowedSourceFile( $pPath ) {
+		if( empty( $pPath ) || !is_string( $pPath ) || strpos( $pPath, "\0" ) !== FALSE || !is_file( $pPath )) {
+			return FALSE;
+		}
+		if( is_uploaded_file( $pPath )) {
+			return TRUE;
+		}
+		if( !( $realPath = realpath( $pPath ))) {
+			return FALSE;
+		}
+		$roots = array( STORAGE_PKG_PATH, sys_get_temp_dir(), ini_get( 'upload_tmp_dir' ));
+		if( defined( 'TEMP_PKG_PATH' )) {
+			$roots[] = TEMP_PKG_PATH;
+		}
+		foreach( $roots as $root ) {
+			if( !empty( $root ) && ( $realRoot = realpath( $root )) && $realRoot != '/' && strpos( $realPath, rtrim( $realRoot, '/' ).'/' ) === 0 ) {
+				// never a compiled template or cache file
+				if( !preg_match( '#/templates_c/#', $realPath )) {
+					return TRUE;
+				}
+			}
+		}
+		return FALSE;
+	}
+
+	/**
+	 * isUserStorageBranch checks that a storage branch is relative, has no parent
+	 * references, and lies inside the given user's storage
+	 *
+	 * @param string $pBranch branch relative to STORAGE_PKG_PATH
+	 * @param numeric $pUserId owner of the file
+	 * @access public
+	 * @return boolean TRUE when the branch belongs to that user
+	 */
+	public static function isUserStorageBranch( $pBranch, $pUserId ) {
+		if( empty( $pBranch ) || !is_string( $pBranch ) || strpos( $pBranch, "\0" ) !== FALSE || $pBranch[0] == '/' || strpos( $pBranch, '\\' ) !== FALSE ) {
+			return FALSE;
+		}
+		foreach( explode( '/', $pBranch ) as $part ) {
+			if( $part === '..' || $part === '.' ) {
+				return FALSE;
+			}
+		}
+		$userBranch = liberty_mime_get_storage_branch( array( 'user_id' => $pUserId, 'create_dir' => FALSE ));
+		return !empty( $userBranch ) && strpos( $pBranch, $userBranch ) === 0;
 	}
 
 	// }}}

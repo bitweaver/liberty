@@ -92,14 +92,36 @@ if( !function_exists( 'mime_default_verify' )) {
 		}
 
 		if( !empty( $pStoreRow['upload']['tmp_name'] ) && is_file( $pStoreRow['upload']['tmp_name'] )) {
+			// the source must be a PHP upload or a file server code built in storage or temp
+			if( !LibertyMime::isAllowedSourceFile( $pStoreRow['upload']['tmp_name'] )) {
+				bit_error_log( 'Refused to store file from outside upload, storage and temp directories for user_id '.(int)$pStoreRow['user_id'] );
+				$pStoreRow['errors']['upload'] = tra( 'There was a problem verifying the uploaded file.' );
+				return FALSE;
+			}
+			// the destination always comes from the owner's storage branch below
+			unset( $pStoreRow['upload']['dest_file'] );
+			if( !empty( $pStoreRow['upload']['dest_branch'] ) && !LibertyMime::isUserStorageBranch( $pStoreRow['upload']['dest_branch'], $pStoreRow['user_id'] )) {
+				bit_error_log( 'Refused upload destination outside the storage of user_id '.(int)$pStoreRow['user_id'] );
+				$pStoreRow['errors']['upload'] = tra( 'There was a problem verifying the uploaded file.' );
+				return FALSE;
+			}
 			// attachment_id is only set when we are updating the file
 			if( @BitBase::verifyId( $pStoreRow['upload']['attachment_id'] )) {
 				// if a new file has been uploaded, we need to get some information from the database for the file update
 				$fileInfo = $gBitSystem->mDb->getRow( "
-					SELECT la.`attachment_id`, lf.`file_id`, lf.`file_name`, lf.`mime_type`
+					SELECT la.`attachment_id`, la.`user_id` AS `attachment_user_id`, la.`content_id` AS `attachment_content_id`, lf.`file_id`, lf.`file_name`, lf.`mime_type`
 					FROM `".BIT_DB_PREFIX."liberty_attachments` la
 					INNER JOIN `".BIT_DB_PREFIX."liberty_files` lf ON ( lf.`file_id` = la.`foreign_id` )
 					WHERE la.`attachment_id` = ?", array( $pStoreRow['upload']['attachment_id'] ));
+				// an update replaces the owner's own file, or the file of the content being
+				// stored (whose edit permission the caller checked); never an unrelated one
+				$ownAttachment = !empty( $fileInfo ) && (int)$fileInfo['attachment_user_id'] === (int)$pStoreRow['user_id'];
+				$contentAttachment = !empty( $fileInfo ) && @BitBase::verifyId( $pStoreRow['content_id'] ) && (int)$fileInfo['attachment_content_id'] === (int)$pStoreRow['content_id'];
+				if( !$ownAttachment && !$contentAttachment ) {
+					$pStoreRow['errors']['upload'] = tra( 'That attachment cannot be replaced.' );
+					return FALSE;
+				}
+				unset( $fileInfo['attachment_user_id'], $fileInfo['attachment_content_id'] );
 				$pStoreRow = array_merge( $pStoreRow, $fileInfo );
 			} else {
 				$pStoreRow['attachment_id'] = $gBitSystem->mDb->GenID( 'liberty_attachments_id_seq' );
@@ -144,6 +166,9 @@ if( !function_exists( 'mime_default_update' )) {
 			// Store all uploaded files in the users storage area
 			if( empty( $pStoreRow['dest_branch'] )) {
 				$pStoreRow['dest_branch'] = liberty_mime_get_storage_branch( array( 'sub_dir'=>$pStoreRow['attachment_id'], 'user_id'=>$pStoreRow['user_id'], 'package'=>liberty_mime_get_storage_sub_dir_name( $pStoreRow['upload'] ) ) );
+			} elseif( !LibertyMime::isUserStorageBranch( $pStoreRow['dest_branch'], $pStoreRow['user_id'] )) {
+				$pStoreRow['errors']['upload'] = tra( 'There was a problem verifying the uploaded file.' );
+				return FALSE;
 			}
 
 			if( !empty( $pStoreRow['dest_branch'] ) && !empty( $pStoreRow['file_name'] ) ) {
