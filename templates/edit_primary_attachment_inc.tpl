@@ -13,7 +13,7 @@
 		{formlabel label="Current Attachment" for=""}
 		{forminput}
 			{assign var=storage value=$gContent->mStorage[$primary_attachment_id]}
-			{jspopup href=$storage.source_url title=$storage.title|default:$storage.filename notra=1 img=$storage.thumbnail_url.avatar}
+			{jspopup href=$storage.original_url|default:$storage.source_url title=$storage.title|default:$storage.filename notra=1 img=$storage.thumbnail_url.avatar}
 			{formhelp note="Click to see large preview"}
 		{/forminput}
 	</div>

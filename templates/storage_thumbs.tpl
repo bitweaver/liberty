@@ -24,12 +24,12 @@
 			{foreach from=$gContent->mStorage item=attachment key=id}
 				<tr class="{cycle values="odd,even"}" >
 					<td>
-						{if $attachment.source_url}<a href="{$attachment.source_url}">{/if}
+						{if $attachment.source_url}<a href="{$attachment.original_url|default:$attachment.source_url|escape}">{/if}
 							<img class="img-responsive" src="{$attachment.thumbnail_url.$thumbsize}" alt="{$attachment.filename}" title="{$attachment.filename}" />
 							{if $attachment.source_url}</a>{/if}
 					</td>
 					<td>
-						{if $attachment.source_url}<a href="{$attachment.source_url}">{/if}
+						{if $attachment.source_url}<a href="{$attachment.original_url|default:$attachment.source_url|escape}">{/if}
 							{$attachment.filename}
 						{if $attachment.source_url}</a>{/if}
 					</td>

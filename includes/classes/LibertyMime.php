@@ -1035,6 +1035,21 @@ class LibertyMime extends LibertyContent {
 		return $ret;
 	}
 
+	/**
+	 * Link for an attachment's original file. Images link to the stored file; other files
+	 * go through download_file.php, which applies canDownloadOriginal().
+	 * @param array $pAttachment needs mime_type, source_url and attachment_id
+	 */
+	public static function getOriginalUrl( $pAttachment ) {
+		$ret = NULL;
+		if( !empty( $pAttachment['mime_type'] ) && strncmp( $pAttachment['mime_type'], 'image/', 6 ) === 0 ) {
+			$ret = BitBase::getParameter( $pAttachment, 'source_url' );
+		} elseif( !empty( $pAttachment['attachment_id'] ) ) {
+			$ret = static::getAttachmentDownloadUrl( $pAttachment['attachment_id'] );
+		}
+		return $ret;
+	}
+
 	public function getDownloadUrl() {
 		$ret = "";
 		if( $this->isValid() && $this->getField( 'attachment_id' ) ) {

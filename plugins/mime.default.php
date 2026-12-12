@@ -335,6 +335,7 @@ if( !function_exists( 'mime_default_load' )) {
 					$ret['source_url']    = STORAGE_PKG_URL.$storageBranch;
 					$ret['last_modified'] = filemtime( $ret['source_file'] );
 					$ret['download_url'] = LibertyMime::getAttachmentDownloadUrl( $row['attachment_id'] );
+					$ret['original_url'] = LibertyMime::getOriginalUrl( array( 'mime_type' => $row['mime_type'], 'source_url' => $ret['source_url'], 'attachment_id' => $row['attachment_id'] ));
 				}
 
 				// add a description of how to insert this file into a wiki page

@@ -18,7 +18,7 @@ attachmentUrls["{$storage.attachment_id}"] = {ldelim}{rdelim};
 						{if $storage.is_mime}
 							{include file=$gLibertySystem->getMimeTemplate('storage',$storage.attachment_plugin_guid) thumbsize=small preferences=$gContent->mStoragePrefs.$attachmentId attachment=$storage}
 						{else}
-							{jspopup href=$storage.source_url title=$storage.title|default:$storage.filename notra=1 img=$storage.thumbnail_url.avatar}
+							{jspopup href=$storage.original_url|default:$storage.source_url title=$storage.title|default:$storage.filename notra=1 img=$storage.thumbnail_url.avatar}
 							<div class="help-block">
 						{tr}ID:{/tr} {$storage.attachment_id}<br>
 								{$storage.filename} <span class="date">{$storage.file_size|display_bytes}</span>
@@ -44,7 +44,7 @@ attachmentUrls["{$storage.attachment_id}"] = {ldelim}{rdelim};
 window.attachmentUrls["{$storage.attachment_id}"]["{$size}"] = "{$url|escape}";
 {/foreach}
 {if ( $storage.source_url ) }
-window.attachmentUrls["{$storage.attachment_id}"]["original"] = "{$storage.source_url|escape}";
+window.attachmentUrls["{$storage.attachment_id}"]["original"] = "{$storage.original_url|default:$storage.source_url|escape:javascript}";
 {/if}
 </script>
 

@@ -7,7 +7,7 @@
   "Attachments":[{foreach from=$gContent->mStorage item=storage key=attachmentId name=loop}
     {ldelim}
 		  "id":{$attachmentId},
-		  "url":'{$storage.source_url}',
+		  "url":'{$storage.original_url|default:$storage.source_url|escape:javascript}',
 		  "mime_type":'{$storage.mime_type}',
 		  "avatar":'{$storage.thumbnail_url.avatar}',
 		  "small":'{$storage.thumbnail_url.small}',

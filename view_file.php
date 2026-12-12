@@ -46,7 +46,7 @@ if( $gContent = LibertyBase::getLibertyObject( $attachment['content_id'] ) ) {
 		$_REQUEST['size'] = 'large';
 	}
 
-	$attachment['original'] = ( $gContent->isOwner( $attachment ) || $gBitSystem->isFeatureActive( 'liberty_original_image' ));
+	$attachment['original'] = LibertyMime::canDownloadOriginal( $gContent, $attachment );
 
 	$gBitSmarty->assign( 'attachment', $attachment );
 	$gBitSmarty->assign( 'gContent', $gContent );

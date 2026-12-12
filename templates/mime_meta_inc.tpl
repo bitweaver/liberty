@@ -17,7 +17,7 @@
 	<div class="form-group">
 		{formlabel label="Download" for=""}
 		{forminput}
-			<a href="{$attachment.download_url}">{$attachment.file_name}</a> <small>({$attachment.mime_type} &bull; {$attachment.file_size|display_bytes})</small>
+			{if $attachment.original}<a href="{$attachment.download_url|escape}">{$attachment.file_name|escape}</a>{else}{$attachment.file_name|escape}{/if} <small>({$attachment.mime_type} &bull; {$attachment.file_size|display_bytes})</small>
 		{/forminput}
 	</div>
 {/if}
