@@ -81,7 +81,8 @@ if( !empty( $_REQUEST['post_comment_submit'] ) && $gContent->hasUserPermission( 
 
 	// check for !anon_post before logging in (auto-fill can hork things up)
 	if( empty( $_REQUEST['anon_post'] ) && !empty( $_REQUEST['login_email'] ) && !empty( $_REQUEST['login_password'] ) ) {
-		$gBitUser->login( $_REQUEST['login_email'], $_REQUEST['login_password'] );
+		// login Turnstile has its own field here (comments_post_inc.tpl); NULL means none was posted
+		$gBitUser->login( $_REQUEST['login_email'], $_REQUEST['login_password'], NULL, NULL, isset( $_REQUEST['cf-turnstile-login'] ) ? $_REQUEST['cf-turnstile-login'] : NULL );
 		if( !empty( $gBitUser->mErrors['login'] ) ) {
 			$formfeedback['error'][] = $gBitUser->mErrors['login'];
 		}

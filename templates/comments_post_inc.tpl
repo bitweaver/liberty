@@ -41,9 +41,11 @@
 								
 							</div>
 							<div style="display:inline-block">
-								<input type="password" placeholder="{tr}Password{/tr}" name="login_password" id="login-password" value="{$smarty.request.login_password|escape:html}" />
+								<input type="password" placeholder="{tr}Password{/tr}" name="login_password" id="login-password" />
 							</div>
 							<div class="formhelp">{tr}If you are already registered, please enter your login credentials.{/tr}</div>
+							{* own field name: the registration captcha below also posts cf-turnstile-response *}
+							{include file="bitpackage:users/login_captcha_inc.tpl" fieldname="cf-turnstile-login"}
 						{/forminput}
 					</div>
 					<div class="form-group" style="display:none" id="post-anon">
