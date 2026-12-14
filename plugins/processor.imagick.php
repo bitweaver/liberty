@@ -44,6 +44,8 @@ function liberty_imagick_resize_image( &$pFileHash ) {
 			if( !$im->valid()) {
 				$destFile = liberty_process_generic( $pFileHash, FALSE );
 			} else {
+				// a thumbnail carries no EXIF, so it shows the picture as its Orientation says
+				liberty_imagick_orient( $im );
 				$im->setCompressionQuality( $gBitSystem->getConfig( 'liberty_thumbnail_quality', 85 ));
 				$iwidth = $im->getImageWidth();
 				$iheight = $im->getImageHeight();
@@ -159,6 +161,59 @@ function liberty_imagick_rotate_image( &$pFileHash ) {
 		}
 	} else {
 		$pFileHash['error'] = "No source file to resize";
+	}
+
+	return( empty( $pFileHash['error'] ));
+}
+
+/**
+ * Lay an image's pixels down as its EXIF Orientation says, all eight values
+ * including the mirrored ones (2, 4, 5, 7), and set Orientation 1. Orientation
+ * 6 or 8 on pixels already taller than wide means an earlier rotate turned them
+ * and kept the tag: only the tag is reset.
+ *
+ * @param Imagick $pImagick
+ * @return bool TRUE when the pixels changed
+ */
+function liberty_imagick_orient( $pImagick ) {
+	$ret = FALSE;
+	$orient = $pImagick->getImageOrientation();
+	if( $orient > Imagick::ORIENTATION_TOPLEFT ) {
+		$quarterTurn = ( $orient == Imagick::ORIENTATION_RIGHTTOP || $orient == Imagick::ORIENTATION_LEFTBOTTOM );
+		if( !( $quarterTurn && $pImagick->getImageHeight() > $pImagick->getImageWidth() )) {
+			$pImagick->autoOrient();
+			$ret = TRUE;
+		}
+		$pImagick->setImageOrientation( Imagick::ORIENTATION_TOPLEFT );
+	}
+	return $ret;
+}
+
+/**
+ * Turn the stored pixels the way their EXIF Orientation says, all eight values
+ * including the mirrored ones (2, 4, 5, 7), and write Orientation 1 (TopLeft).
+ * Orientation 6 or 8 on pixels that are already taller than wide means an
+ * earlier rotate turned them and kept the tag: only the tag is reset.
+ * Sets $pFileHash['oriented'] to TRUE when the pixels changed.
+ *
+ * @param array $pFileHash source_file
+ * @return TRUE on success, FALSE on failure - $pFileHash['error'] says why
+ */
+function liberty_imagick_auto_orient_image( &$pFileHash ) {
+	$pFileHash['error'] = NULL;
+	$pFileHash['oriented'] = FALSE;
+	if( !empty( $pFileHash['source_file'] ) && is_file( $pFileHash['source_file'] )) {
+		try {
+			$im = new Imagick( $pFileHash['source_file'] );
+			if( $im->getImageOrientation() > Imagick::ORIENTATION_TOPLEFT ) {
+				$pFileHash['oriented'] = liberty_imagick_orient( $im );
+				$im->writeImage( $pFileHash['source_file'] );
+			}
+		} catch( ImagickException $e ) {
+			$pFileHash['error'] = $e->getMessage();
+		}
+	} else {
+		$pFileHash['error'] = "No source file to orient";
 	}
 
 	return( empty( $pFileHash['error'] ));

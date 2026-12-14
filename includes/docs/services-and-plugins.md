@@ -218,6 +218,16 @@ The imagick `rotate` turns the stored pixels and writes EXIF Orientation 1
 (TopLeft). Keeping the source tag after the pixels are turned makes every
 viewer that honors it rotate the image twice. GD output carries no EXIF.
 
+`liberty_imagick_orient()` lays an Imagick image down as its EXIF
+Orientation says, all eight values including the mirrored ones (2, 4, 5, 7),
+with `Imagick::autoOrient()`, and sets Orientation 1. Six or eight on pixels
+already taller than wide is a rotate leftover: only the tag is reset. The
+imagick `resize` (thumbnails, which carry no EXIF) applies it, so a
+thumbnail shows what browsers and Prince show. The imagick `auto_orient`
+(`liberty_imagick_auto_orient_image()`, through `liberty_get_function(
+'auto_orient' )`) applies it to the stored file; `oriented` in the file hash
+says whether the pixels changed. GD and MagickWand have no `auto_orient`.
+
 ### Storage
 
 Storage plugins connect attachment metadata to physical or external storage.
